@@ -61,12 +61,8 @@ DEFAULT_WORKERS = 8
 MAX_RELEASE_SOLVES = 64
 # After this many failed rounds, check that a network exists at all.
 FEASIBILITY_CHECK_ROUND = 2
-# Extra CP-SAT parameters (name -> value) for every solve; used for tuning experiments.
+# Extra CP-SAT parameters (name -> value) applied to every solve. For experiments only.
 SOLVER_PARAMETERS: dict = {}
-# Model variants, for experiments (see docs/fast-solver.md).
-OPTIONS: dict = {"canonical": False, "port_trees": False, "exact_edges": False,
-                 "node_link": False, "port_link": False, "city_link": False, "deg3z": False,
-                 "port_reach": False, "reach_amo": False}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -150,10 +146,15 @@ class _Geometry:
 
 
 class _Model:
-    """One CP-SAT model: a unit flow per candidate pair in its level graph, plus edges,
-    tiles and the degree rule.
+    """One CP-SAT model for given caps: routes for every candidate pair, edges, tiles
+    and the degree rule.
 
-    caps[i] is the level cap of pair i; a missing entry means 0 (shortest-path DAG).
+    caps[i] is the level cap of pair i; a missing entry means 0.
+
+    * A pair with cap 0 is *pinned* to its shortest-path DAG. The pinned pairs of one
+      port share a reach tree (`_reach_tree`), with no variables per pair.
+    * A pair with a positive cap gets a unit flow in its level graph (`_level_flow`).
+
     With `releasable`, a selected pair may be released instead of routed, and
     `release[i]` is that literal.
     """
@@ -165,205 +166,36 @@ class _Model:
         self.model = model = cp_model.CpModel()
         self.select: dict[int, cp_model.IntVar] = {}
         self.release: dict[int, cp_model.IntVar] = {}
-        self.arcs: dict[int, list[tuple[Cell, Cell, cp_model.IntVar]]] = {}
+        self.flow_arcs: dict[int, list[tuple[Cell, Cell, cp_model.IntVar]]] = {}
+        self.tree_into: dict[str, dict[Cell, list[tuple[Cell, cp_model.IntVar]]]] = {}
         self.excess_vars: list[cp_model.IntVar] = []
         self.excess_coefs: list[int] = []
         self.edge: dict[frozenset, cp_model.IntVar] = {}
         self.tile: dict[Cell, cp_model.IntVar] = {}
-        self.reach_arcs: dict = {}
-        self.reach_into: list = []
-        edge_flows = collections.defaultdict(list)
-        city_flows: dict = collections.defaultdict(lambda: collections.defaultdict(list))
 
         for port, group in geo.by_port.items():
-            dag_flows = collections.defaultdict(list)  # level-0 arc -> flows of pinned pairs
-            reach_pairs: list = []
-            tree_flows = collections.defaultdict(list)  # (u, level, v) -> flows of the port
+            pinned = []
             for pair in group:
                 i = pair.index
                 s = model.new_bool_var(f"s{i}")
                 self.select[i] = s
                 if pair.required:
                     model.add(s == 1)
-                active = s
                 if releasable:
                     t = model.new_bool_var(f"t{i}")
                     self.release[i] = t
                     model.add_implication(t, s)
-                    active = s - t
-                if OPTIONS["port_reach"] and caps.get(i, 0) == 0:
-                    # No flow of its own: the pair is routed in the port's reach tree.
-                    reach_pairs.append((pair, s, self.release.get(i)))
-                    continue
-                inflow = collections.defaultdict(list)
-                outflow = collections.defaultdict(list)
-                cell_in = collections.defaultdict(list)
-                source, sink, plist = [], [], []
-                for (u, lu, v, lv) in geo.level_arcs(pair, caps.get(i, 0)):
-                    f = model.new_bool_var("")
-                    plist.append((u, v, f))
-                    model.add_implication(f, self._edge(u, v))
-                    edge_flows[frozenset((u, v))].append(f)
-                    tree_flows[(u, lu, v)].append(f)
-                    city_flows[pair.city][(u, v)].append((i, f))
-                    if v in geo.free:
-                        cell_in[v].append(f)
-                    if caps.get(i, 0) == 0:
-                        dag_flows[(u, v)].append(f)
-                    if u == pair.pcell:
-                        source.append(f)
-                    else:
-                        outflow[(u, lu)].append(f)
-                    if v == pair.ccell:
-                        sink.append(f)
-                        if lv > 0:
-                            self.excess_vars.append(f)
-                            self.excess_coefs.append(lv)
-                    else:
-                        inflow[(v, lv)].append(f)
-                self.arcs[i] = plist
-                model.add(sum(source) == active)
-                model.add(sum(sink) == active)
-                for node in set(inflow) | set(outflow):
-                    model.add(sum(inflow[node]) == sum(outflow[node]))
-                if OPTIONS["node_link"]:
-                    for v, fs in cell_in.items():
-                        model.add(sum(fs) <= self._tile(v))
+                if caps.get(i, 0) == 0:
+                    pinned.append(pair)
+                else:
+                    self._level_flow(pair)
+            if pinned:
+                self._reach_tree(port, pinned)
             req = geo.reqs[port]
             if req.tied:
                 model.add(sum(self.select[p.index] for p in group if not p.required)
                           == req.choose)
-            if reach_pairs:
-                self._reach_tree(reach_pairs)
-            if OPTIONS["canonical"]:
-                self._canonical_routes(group[0].pcell, dag_flows)
-            if OPTIONS["port_trees"] or OPTIONS["port_link"]:
-                self._port_tree(tree_flows)
-        if OPTIONS["city_link"]:
-            for arcs in city_flows.values():
-                self._city_tree(arcs)
-        if OPTIONS["canonical"] or OPTIONS["exact_edges"]:
-            for key, y in self.edge.items():
-                model.add_bool_or(edge_flows[key] + [y.Not()])  # an edge needs a route
-        _add_tiles_and_degree(model, geo, self.edge, self.tile,
-                              exact=OPTIONS["canonical"] or OPTIONS["exact_edges"])
-
-    def _canonical_routes(self, pcell: Cell, dag_flows: dict) -> None:
-        """Pins every DAG route of this port to one canonical route of the network.
-
-        reach[v] is true iff the network holds a shortest path from the port to v. A
-        pinned pair must enter v from the first predecessor (in a fixed order) through
-        which v is reached. Given the edges, that fixes every flow, so the search has no
-        equivalent routings to tell apart."""
-        model = self.model
-        preds = collections.defaultdict(list)
-        for (u, v) in dag_flows:
-            preds[v].append(u)
-        reach: dict[Cell, cp_model.IntVar] = {}
-        via: dict[tuple[Cell, Cell], cp_model.IntVar] = {}
-        for v in preds:
-            reach[v] = model.new_bool_var("")
-        for v, us in preds.items():
-            us.sort()
-            for u in us:
-                y = self._edge(u, v)
-                if u == pcell:
-                    via[(u, v)] = y
-                else:
-                    a = model.new_bool_var("")
-                    via[(u, v)] = a
-                    model.add_implication(a, y)
-                    model.add_implication(a, reach[u])
-                    model.add_bool_or([a, y.Not(), reach[u].Not()])
-            for u in us:
-                model.add_implication(via[(u, v)], reach[v])
-            model.add_bool_or([via[(u, v)] for u in us] + [reach[v].Not()])
-            for j, u in enumerate(us):
-                for f in dag_flows[(u, v)]:
-                    if u != pcell:
-                        model.add_implication(f, reach[u])
-                    for better in us[:j]:
-                        model.add_implication(f, via[(better, v)].Not())
-
-    def _reach_tree(self, pairs: list) -> None:
-        """Routes the pinned pairs of one port without per-pair flows.
-
-        x[u, v] is an arc of a tree rooted at the port inside the union of the pairs'
-        shortest-path DAGs. A cell with an outgoing arc needs an incoming one, so every
-        arc hangs on a chain back to the port, and a routed pair needs an arc into its
-        city. The DAG is acyclic, so no flow or cut constraints are needed."""
-        model = self.model
-        geo = self.geo
-        pcell = pairs[0][0].pcell
-        arcs: dict[tuple[Cell, Cell], cp_model.IntVar] = {}
-        into = collections.defaultdict(list)
-        for pair, s, t in pairs:
-            last = []
-            for (u, _, v, _) in geo.level_arcs(pair, 0):
-                x = arcs.get((u, v))
-                if x is None:
-                    x = arcs[(u, v)] = model.new_bool_var("")
-                    model.add_implication(x, self._edge(u, v))
-                    into[v].append((u, x))
-                if v == pair.ccell:
-                    last.append(x)
-            # routed (selected and not released) => some arc enters the city
-            model.add_bool_or(last + [s.Not()] + ([t] if t is not None else []))
-            self.reach_arcs.setdefault(pair.index, (pair, arcs))
-        for (u, v), x in arcs.items():
-            if u != pcell:
-                model.add_bool_or([y for _, y in into[u]] + [x.Not()])
-        if OPTIONS["reach_amo"]:
-            for v, ins in into.items():
-                if len(ins) > 1 and v in geo.free:
-                    model.add_at_most_one([x for _, x in ins])
-        self.reach_into.append((pcell, into))
-
-    def _port_tree(self, tree_flows: dict) -> None:
-        """The routes of one port form a tree: a cell is entered through one arc."""
-        model = self.model
-        into = collections.defaultdict(list)
-        for (u, level, v), flows in tree_flows.items():
-            if len(flows) == 1:
-                x = flows[0]
-            else:
-                x = model.new_bool_var("")
-                for f in flows:
-                    model.add_implication(f, x)
-            into[v].append(x)
-        for v, xs in into.items():
-            if v not in self.geo.free:
-                continue
-            if OPTIONS["port_link"]:
-                model.add(sum(xs) <= self._tile(v))
-            elif len(xs) > 1:
-                model.add_at_most_one(xs)
-
-    def _city_tree(self, arcs: dict) -> None:
-        """The routes into one city form a tree: a cell is left through one arc."""
-        model = self.model
-        out = collections.defaultdict(list)
-        for (u, v), flows in arcs.items():
-            if u not in self.geo.free:
-                continue
-            by_pair = collections.defaultdict(list)
-            for i, f in flows:
-                by_pair[i].append(f)
-            if len(by_pair) == 1 and len(flows) == 1:
-                w = flows[0][1]
-            else:
-                w = model.new_bool_var("")
-                for fs in by_pair.values():
-                    model.add(sum(fs) <= w)
-            out[u].append(w)
-        for u, ws in out.items():
-            model.add(sum(ws) <= self._tile(u))
-
-    def _tile(self, cell: Cell) -> cp_model.IntVar:
-        z = self.tile.get(cell)
-        if z is None:
-            z = self.tile[cell] = self.model.new_bool_var("")
-        return z
+        _add_tiles_and_degree(model, geo, self.edge, self.tile)
 
     def _edge(self, u: Cell, v: Cell) -> cp_model.IntVar:
         key = frozenset((u, v))
@@ -371,6 +203,71 @@ class _Model:
         if y is None:
             y = self.edge[key] = self.model.new_bool_var("")
         return y
+
+    def _reach_tree(self, port: str, pairs: list[_Pair]) -> None:
+        """Routes the pinned pairs of one port without any variable per pair.
+
+        x[u, v] says that arc u -> v of the port's shortest-path DAG is used. Every used
+        arc that does not start at the port needs a used arc into its tail, so it hangs
+        on a chain of used arcs back to the port (the DAG is acyclic, each arc moves one
+        step away from the port). A routed pair needs a used arc into its city. Then the
+        used edges hold a path of length d(p, c) from the port to every routed city, and
+        conversely the shortest-path tree of any network satisfies these clauses."""
+        model = self.model
+        pcell = pairs[0].pcell
+        arcs: dict[tuple[Cell, Cell], cp_model.IntVar] = {}
+        into: dict[Cell, list[tuple[Cell, cp_model.IntVar]]] = collections.defaultdict(list)
+        for pair in pairs:
+            last = []
+            for (u, _, v, _) in self.geo.level_arcs(pair, 0):
+                x = arcs.get((u, v))
+                if x is None:
+                    x = arcs[(u, v)] = model.new_bool_var("")
+                    model.add_implication(x, self._edge(u, v))
+                    into[v].append((u, x))
+                if v == pair.ccell:
+                    last.append(x)
+            # selected and not released  =>  some used arc enters the city
+            clause = last + [self.select[pair.index].Not()]
+            if pair.index in self.release:
+                clause.append(self.release[pair.index])
+            model.add_bool_or(clause)
+        for (u, v), x in arcs.items():
+            if u != pcell:
+                model.add_bool_or([y for _, y in into[u]] + [x.Not()])
+        self.tree_into[port] = into
+
+    def _level_flow(self, pair: _Pair) -> None:
+        """A unit flow from the port to the city in the pair's level graph. The level on
+        which it reaches the city is the pair's excess."""
+        model = self.model
+        i = pair.index
+        active = self.select[i]
+        if i in self.release:
+            active = active - self.release[i]
+        inflow = collections.defaultdict(list)
+        outflow = collections.defaultdict(list)
+        source, sink, plist = [], [], []
+        for (u, lu, v, lv) in self.geo.level_arcs(pair, self.caps[i]):
+            f = model.new_bool_var("")
+            plist.append((u, v, f))
+            model.add_implication(f, self._edge(u, v))
+            if u == pair.pcell:
+                source.append(f)
+            else:
+                outflow[(u, lu)].append(f)
+            if v == pair.ccell:
+                sink.append(f)
+                if lv > 0:
+                    self.excess_vars.append(f)
+                    self.excess_coefs.append(lv)
+            else:
+                inflow[(v, lv)].append(f)
+        self.flow_arcs[i] = plist
+        model.add(sum(source) == active)
+        model.add(sum(sink) == active)
+        for node in set(inflow) | set(outflow):
+            model.add(sum(inflow[node]) == sum(outflow[node]))
 
     # -- expressions -----------------------------------------------------------------
     def tiles(self):
@@ -386,32 +283,31 @@ class _Model:
 
     # -- solution --------------------------------------------------------------------
     def solution(self, solver: cp_model.CpSolver) -> Solution:
+        """The network of a solved model without released pairs: the flow arcs, and for
+        each pinned pair one chain of used tree arcs from its city back to the port."""
         edges = set()
         pairs: dict[str, list[str]] = {p: [] for p in self.geo.by_port}
         for pair in self.geo.pairs:
             if not solver.value(self.select[pair.index]):
                 continue
             pairs[pair.port].append(pair.city)
-            if pair.index in self.reach_arcs:
-                if pair.index in self.release and solver.value(self.release[pair.index]):
-                    continue
-                # walk back from the city to the port along true tree arcs
-                into = next(m for pc, m in self.reach_into if pc == pair.pcell)
-                cell = pair.ccell
-                while cell != pair.pcell:
-                    u = next(u for u, x in into[cell] if solver.value(x))
-                    edges.add(frozenset((u, cell)))
-                    cell = u
+            if pair.index in self.flow_arcs:
+                for (u, v, f) in self.flow_arcs[pair.index]:
+                    if solver.value(f):
+                        edges.add(frozenset((u, v)))
                 continue
-            for (u, v, f) in self.arcs[pair.index]:
-                if solver.value(f):
-                    edges.add(frozenset((u, v)))
+            into = self.tree_into[pair.port]
+            cell = pair.ccell
+            while cell != pair.pcell:
+                u = next(u for u, x in into[cell] if solver.value(x))
+                edges.add(frozenset((u, cell)))
+                cell = u
         return Solution(edges=edges, pairs=pairs)
 
 
 def _add_tiles_and_degree(model: cp_model.CpModel, geo: _Geometry,
                           edge: dict[frozenset, cp_model.IntVar],
-                          tile: dict[Cell, cp_model.IntVar], exact: bool = False) -> None:
+                          tile: dict[Cell, cp_model.IntVar]) -> None:
     """A free cell with a used edge is a tile, and it has at most 3 used edges."""
     incident = collections.defaultdict(list)
     for e, y in edge.items():
@@ -419,18 +315,11 @@ def _add_tiles_and_degree(model: cp_model.CpModel, geo: _Geometry,
             if cell in geo.free:
                 incident[cell].append(y)
     for cell, ys in incident.items():
-        z = tile.get(cell)
-        if z is None:
-            z = tile[cell] = model.new_bool_var("")
+        z = tile[cell] = model.new_bool_var("")
         for y in ys:
             model.add_implication(y, z)
-        if exact:
-            model.add_bool_or(ys + [z.Not()])
         if len(ys) == 4:
-            if OPTIONS["deg3z"]:
-                model.add(sum(ys) <= 3 * z)
-            else:
-                model.add(sum(ys) <= 3)
+            model.add(sum(ys) <= 3)
 
 
 def _feasibility_model(geo: _Geometry) -> cp_model.CpModel:
