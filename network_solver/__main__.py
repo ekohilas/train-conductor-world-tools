@@ -2,6 +2,7 @@
 
   python -m network_solver extract            # rebuild data/instances/europe.json from the Tiled map
   python -m network_solver solve INSTANCE [--out SOLUTION] [--time-limit S] [--log]
+  python -m network_solver solve-fast INSTANCE [--out SOLUTION] [--time-limit S] [--log]
   python -m network_solver verify INSTANCE SOLUTION
 """
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import pathlib
 import sys
 
-from network_solver import cpsat, verify
+from network_solver import cpsat, fast, verify
 from network_solver.instance import Instance, Solution, from_tiled_map
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -30,6 +31,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="CP-SAT worker threads; keep at 8 or more, even on fewer cores, "
                          "or optimality proofs can stall")
     so.add_argument("--log", action="store_true")
+    sf = sub.add_parser("solve-fast", help="fast exact solver (network_solver/fast.py)")
+    sf.add_argument("instance")
+    sf.add_argument("--out")
+    sf.add_argument("--time-limit", type=float, default=3600.0)
+    sf.add_argument("--workers", type=int, default=fast.DEFAULT_WORKERS)
+    sf.add_argument("--log", action="store_true")
     ve = sub.add_parser("verify")
     ve.add_argument("instance")
     ve.add_argument("solution")
@@ -43,8 +50,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     inst = Instance.load(args.instance)
-    if args.cmd == "solve":
-        sol, stats = cpsat.solve(inst, time_limit=args.time_limit, workers=args.workers, log=args.log)
+    if args.cmd in ("solve", "solve-fast"):
+        solver = cpsat.solve if args.cmd == "solve" else fast.solve
+        sol, stats = solver(inst, time_limit=args.time_limit, workers=args.workers, log=args.log)
         print(json.dumps(stats))
         if sol is None:
             return 1
