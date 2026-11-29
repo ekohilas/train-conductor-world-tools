@@ -251,36 +251,52 @@ differences below about 20 % between two rows of 8 runs are noise.
 
 | # | Step | Measured effect |
 |---|---|---|
-| 1 | **Split by which pair detours.** With excess 2 exactly one pair leaves its DAG. Giving one pair a cap of 2 and pinning the other 56 makes 55 of the 57 cases LP-infeasible, and raises the LP bound from 201.5 (all pairs with slack) to 204.7 and 207.6 for the two live cases. | CP-SAT, 8 workers, on one case: 6–11 s (4 formulations). The baseline needs about 280 s for the same proof. |
-| 2 | **Release relaxation instead of 57 cases.** One model finds the fewest pairs to release (1), three solves find all pairs that can be it (2). | 0.85 s for the three solves. Then one tile model with two gated pairs: 10.3 s. First complete pipeline: **median 12.0** of 5 (7.1–17.1). |
-| 3 | **Caps raised per pair, in a loop** (the algorithm above), replacing a general fallback that gave every pair a level graph up to the optimal excess. | Variant `k10` (excess 4): fallback gave no answer in 600 s; the loop took 17.8 (median of 3, flow model). On crowded random 10×10 instances with excess 18 the loop takes under 1 s where the baseline takes 26–27 s. |
-| 4 | **Delaying the "does any network exist" check** to the second failed round. It is the largest model and only matters for infeasible instances. | 6.8 s saved on `k10`. |
-| 5 | **Reach trees for pinned pairs** instead of one flow per pair (Lemma 2). | 8 workers: median 8.2 → **4.3** of 8 (range 3.6–5.6). `k10`: 17.8 → 6.7. `k8`: 1.9 → 1.2. |
-| 6 | **4 workers instead of 8**, with the sub-solvers named. | Median **2.4** of 10 (1.8–7.3). Sum of medians over the real map and 12 variants (3 runs each): 44.2 with 8 workers, 29.6 with 4, 28.1 with 4 and named sub-solvers, 31.2 with 6, 35.1 with 5. |
+| 1 | **Split by which pair detours.** With excess 2 exactly one pair leaves its DAG. Giving one pair a cap of 2 and pinning the other 56 makes 55 of the 57 cases LP-infeasible. The LP bound rises from 201.5 (every pair with slack) to 204.7 and 207.6 for the two live cases. | CP-SAT with 8 workers on one case: 6 to 11 s (4 formulations). The baseline needs minutes for the same proof. |
+| 2 | **Release relaxation instead of 57 cases.** One model finds the fewest pairs to release (1), and three solves find all pairs that can be it (2). | 0.85 s for the three solves, then 10.3 s for one tile model with two gated pairs. First complete pipeline: **median 12.0** of 5 (7.1–17.1). |
+| 3 | **Caps raised per pair, in a loop** (the algorithm above). It replaced a general fallback that gave every pair a level graph up to the optimal excess. | Variant `k10` (excess 4): the fallback gave no answer in 600 s, the loop took 17.8 (median of 3). |
+| 4 | **Delaying the "does any network exist" check** to the second failed round. It is the largest model and only matters for infeasible instances. | About 7 s saved on `k10`. |
+| 5 | **Reach trees for pinned pairs** instead of one flow per pair (Lemma 2). | 8 workers: median 12.0 → **4.3** of 8 (3.6–5.6). `k10`: 17.8 → 6.7. `k8`: 1.9 → 1.2. |
+| 6 | **4 workers instead of 8**, with the sub-solvers named. | Median **2.4** of 10 (1.8–7.3). Sum of the medians over the real map and 12 variants, 3 runs each: 44.2 with 8 workers, 35.1 with 5, 29.6 with 4, 28.1 with 4 and named sub-solvers. |
+
+The final solver is also faster than the baseline away from the real map. On 400 crowded
+random instances up to 10×10 it needed 33 s in total against 214 s, and under 1 s on two
+instances with excess 18 that take the baseline 26 to 27 s.
 
 ### What did not help
 
-Measured on the flow model of step 2 (8 workers, `symmetry_level = 0`, median of 8,
-reference 8.2 with a 61.6 outlier) unless stated otherwise.
+"Flow model" is the pipeline of step 3, before reach trees. Its reference times are
+12.0 (default CP-SAT settings, median of 5) and 8.2 (`symmetry_level = 0`, median of 8,
+with one run of 61.6). "Reach model" is the final model. Each row is a median of 5 to 8
+runs, compared with the reference measured with the same settings.
 
-| Idea | Result |
-|---|---|
-| **HiGHS as MIP solver** on the stronger formulation, one case | 41 s for the Marseille→Mons case (root bound 206.5, 208.2 after cuts, optimum found after 18 s). CP-SAT needs 6–8 s for the same case. Dropped. |
-| **Stronger LP: tile ≥ inflow of each pair** (no new variables; LP bound of the gated model 194.7 → 202.8) | 11.8. Slower. |
-| … plus `Σ y_e ≤ 3·z_v` at crossroads | 9.6. No gain. |
-| **Port trees** (routes of one port enter a cell through one arc, tied to the tile; LP 203.4) | 9.6. No gain. |
-| **Port and city trees and the degree link** (LP 204.3, the strongest tested) | 16.1. Much slower. The LP bound is not what limits the proof: the core-based search is, and extra constraints slow its propagation. |
-| **Turn variables with crossing constraints** (a straight east–west route and a straight north–south route cannot share a cell) | LP bound of one case 198.3 → 199.4 for 2.5 times the variables. Not pursued. |
-| **Canonical routes** (define "reached" literals from the edges and force every flow onto the first reached predecessor, so that the edges determine all flows) | 9.9, with a tighter spread (9.1–15.6) but a worse median. Superseded by reach trees, which remove the flows altogether. |
-| **Edges and tiles forced to be exactly the used ones** | 12.1. Slower. |
-| **At most one used arc into a cell** per reach tree; **no dead-end arcs** in reach trees | 4.3 vs 4.3 (8 workers); sum over 13 instances 31.8 vs 29.6 (4 workers). No gain. |
-| `symmetry_level = 0` | Flow model: 7.8 and 8.2 in two batches against 12.0 by default, but with outliers of 22.8 and 61.6. Reach-tree model: 30.2 vs 29.6 over 13 instances. Not used. |
-| `linearization_level = 2` | 15.1 (5.8–27.1), default 12.0. Slower. With reach trees, `linearization_level = 0`: 4.3 vs 4.3. |
-| 16 workers; 4 workers (flow model) | 25.1; 11.5. With flows the worker count hardly matters between 4 and 8. |
-| **Core-based search alone**, 1 worker | 62 (flows), 19.7 (reach trees). The other workers are needed, although they prove nothing by themselves: they supply the incumbent and shared clauses. |
-| **Several core workers** with different assumption orders, flow model | 8.3 to 17.0 depending on the mix (reference 8.2). Reach-tree model, 4 core workers only: 2.4, the same as the default 4-worker portfolio (2.5), and 28.1 vs 28.1 over 13 instances. Not used. |
-| `max_hs` and `lb_tree_search` in the portfolio | 13.9 vs 12.0. No gain. |
-| **Worst-case algorithms** from earlier work (layered DP, frontier DP, SAT encoding) | Not tried again: `docs/results.md` reports that none of them finishes the real map. |
+| Idea | Model | Result | Reference |
+|---|---|---|---|
+| **HiGHS as the MIP solver**, on one case with the strongest formulation | case model | 41 s for the Marseille→Mons case (root bound 206.5, 208.2 after cuts, optimum found after 18 s) | CP-SAT: 6 to 8 s |
+| **Stronger LP: tile ≥ inflow of each pair at the cell.** No new variables. LP bound of the tile model 194.7 → 202.8 | flow | 11.8 | 8.2 |
+| … plus `Σ y_e ≤ 3·z_v` at crossroads | flow | 9.6 | 8.2 |
+| **Port trees:** the routes of one port enter a cell through one arc, tied to the tile (LP 203.4) | flow | 9.6 | 8.2 |
+| **Port trees, city trees and the degree link** (LP 204.3, the strongest tested) | flow | 16.1 | 8.2 |
+| **Turn variables with crossing constraints:** a straight east–west route and a straight north–south route cannot share a cell | LP only | LP bound of one case 198.3 → 199.4 for 2.5 times the variables. Not pursued | |
+| **Canonical routes:** define "reached" literals from the edges and force every flow onto the first reached predecessor, so that the edges determine all flows | flow | 9.9, with a tighter spread (9.1–15.6). Superseded by reach trees, which remove the flows | 8.2 |
+| **Edges and tiles forced to be exactly the used ones** | flow | 12.1 | 8.2 |
+| **At most one used arc into a cell** per reach tree | reach, 8 workers | 4.3 | 4.3 |
+| **No dead-end arcs** in reach trees | reach, 4 workers, 13 instances | 31.8 | 29.6 |
+| `symmetry_level = 0` | flow | 7.8 and 8.2 in two batches, with runs of 22.8 and 61.6 | 12.0 |
+| `symmetry_level = 0` | reach, 4 workers, 13 instances | 30.2 | 29.6 |
+| `linearization_level = 2` | flow | 15.1 (5.8–27.1) | 12.0 |
+| `linearization_level = 0` | reach, 8 workers | 4.3 | 4.3 |
+| 16 workers | flow | 25.1 | 12.0 |
+| 4 workers | flow | 11.5. With flows the worker count hardly matters between 4 and 8 | 12.0 |
+| **Core-based search alone**, 1 worker | flow / reach | 62 / 19.7. The other workers prove nothing themselves, but they supply the incumbent and shared clauses | 12.0 / 4.3 |
+| **Several core workers** with different assumption orders | flow | 8.3 to 15.5 depending on the mix | 8.2 |
+| **Four core workers and nothing else** | reach, 4 workers | 2.4, and 28.1 over 13 instances | 2.5, and 28.1 |
+| `max_hs` and `lb_tree_search` in the portfolio | flow | 13.9 | 12.0 |
+| **Worst-case algorithms** from earlier work (layered DP, frontier DP, SAT encoding) | | Not tried again: `docs/results.md` reports that none of them finishes the real map | |
+
+The LP bounds in this table can be reproduced with `python scripts/lp_bounds.py`.
+Canonical routes, the at-most-one variant and exact edges are options of `fast.py` in
+commit `3cfa37a`. The CP-SAT versions of the linking constraints were not kept; their LP
+rows are in the script.
 
 ### Two facts that explain most of the above
 
