@@ -94,7 +94,7 @@ def remove_clouds(inst: Instance, count: int, seed: int) -> Instance:
 
 
 def europe_variants(inst: Instance) -> dict[str, Instance]:
-    """Twelve perturbed variants of the real map (or of any instance with these names)."""
+    """Fourteen perturbed variants of the real map (or of any instance shaped like it)."""
     ports = sorted(inst.ports)
     cities = sorted(inst.cities)
     out = {
@@ -111,6 +111,8 @@ def europe_variants(inst: Instance) -> dict[str, Instance]:
         "k8-add-clouds-4": add_clouds(with_k(inst, 8), 4, seed=4),
         "drop-city-" + cities[7] + "-remove-clouds-4":
             remove_clouds(without_city(inst, cities[7]), 4, seed=5),
+        "k8-drop-port-" + ports[2]: without_port(with_k(inst, 8), ports[2]),
+        "k7-remove-clouds-5": remove_clouds(with_k(inst, 7), 5, seed=6),
     }
     return {name: v for name, v in out.items() if _valid(v)}
 

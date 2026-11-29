@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import os
 import time
 
 from ortools.sat.python import cp_model
@@ -55,7 +56,14 @@ from network_solver import verify
 from network_solver.distances import PortRequirement, bfs, requirements
 from network_solver.instance import Cell, Instance, Solution
 
-DEFAULT_WORKERS = 8
+# Worker threads. Measured on the 4-core machine (docs/fast-solver.md): 4 workers beat 8,
+# because the proof is done by the core-based worker and extra threads only compete
+# with it for cores.
+DEFAULT_WORKERS = 4 if (os.cpu_count() or 4) <= 4 else min(8, os.cpu_count())
+# CP-SAT picks its sub-solvers from the worker count and the model. With few workers we
+# name them, so that the core-based search ("core") is always among them.
+SMALL_PORTFOLIO = ("core", "default_lp", "no_lp")
+SMALL_PORTFOLIO_MAX_WORKERS = 5
 # Stop enumerating optimal release sets after this many solves; the released set then
 # becomes "every pair", which is always valid (it only makes the next models larger).
 MAX_RELEASE_SOLVES = 64
@@ -400,6 +408,8 @@ class _Context:
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = max(0.01, self.clock.remaining())
         solver.parameters.num_workers = self.workers
+        if 1 < self.workers <= SMALL_PORTFOLIO_MAX_WORKERS:
+            solver.parameters.subsolvers.extend(SMALL_PORTFOLIO)
         solver.parameters.log_search_progress = self.log
         for name, value in SOLVER_PARAMETERS.items():
             if name == "text_format":  # e.g. nested subsolver_params
@@ -431,7 +441,8 @@ def _min_tiles(ctx: _Context, caps: dict[int, int], max_excess: int,
     built.model.minimize(built.tiles())
     solver = ctx.prove(built.model)
     ctx.record(step, started, feasible=solver is not None, excess=max_excess,
-               raised=sum(1 for c in caps.values() if c > 0))
+               raised=sum(1 for c in caps.values() if c > 0),
+               tiles=None if solver is None else round(solver.objective_value))
     return None if solver is None else built.solution(solver)
 
 
@@ -520,9 +531,11 @@ def solve(instance: Instance, time_limit: float = 600.0, workers: int = DEFAULT_
     if solution is None:
         stats.update(status="INFEASIBLE", seconds=round(clock.elapsed(), 3))
         return None, stats
+    # The network must check out independently, with exactly the proved cost.
     report = verify.check(instance, solution)
-    if not report.ok or report.excess != excess:
-        raise AssertionError(f"internal error: verifier disagrees: {report}, excess {excess}")
+    proved = (excess, steps[-1]["tiles"])
+    if not report.ok or report.cost != proved:
+        raise AssertionError(f"internal error: verifier says {report}, solver proved {proved}")
     stats.update(status="OPTIMAL", optimal=True, excess=report.excess, tiles=report.tiles,
                  seconds=round(clock.elapsed(), 3))
     return solution, stats

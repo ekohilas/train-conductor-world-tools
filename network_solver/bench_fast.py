@@ -11,7 +11,8 @@ Instances: data/instances/europe.json and its perturbed variants
 time.perf_counter around the whole call (model building included), and every solution
 is checked with network_solver.verify. Results are appended to a JSON-lines file after
 each run, so an interrupted benchmark resumes where it stopped. The table reports the
-median over the runs.
+median over the runs. A solver that hits the time limit on an instance is not run on it
+again: that instance is reported as "no proof" with the time of the single run.
 
 The baseline needs minutes per run on the real map, so the full benchmark takes hours.
 Run it on an otherwise idle machine.
@@ -63,6 +64,8 @@ def run_once(name: str, inst: Instance, solver: str, time_limit: float, workers:
         record["cost"] = [report.excess, report.tiles] if report.ok else None
     if solver == "fast":
         record["steps"] = stats.get("steps")
+    else:
+        record["bound"] = [stats.get("excess"), stats.get("tiles_bound")]
     return record
 
 
@@ -87,8 +90,9 @@ def table(records: list[dict], names: list[str]) -> str:
             median = statistics.median(times)
             detail = ", ".join(f"{t:.1f}" for t in times)
             if len(proved) < len(runs):
-                cells[solver] = (None, f"no proof in {len(runs) - len(proved)} of "
-                                       f"{len(runs)} runs ({detail})")
+                best = [r["cost"] for r in runs if r["cost"]]
+                cells[solver] = (None, f"no proof in {detail} s"
+                                       + (f", best found {tuple(best[0])}" if best else ""))
             else:
                 cells[solver] = (median, f"{median:.1f} ({detail})")
         if len(costs) > 1:
@@ -134,7 +138,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--only", nargs="*", help="instance names (default: all)")
     parser.add_argument("--solvers", nargs="*", default=list(SOLVERS), choices=list(SOLVERS))
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--fast-workers", type=int, default=fast.DEFAULT_WORKERS)
+    parser.add_argument("--baseline-workers", type=int, default=8)
     parser.add_argument("--time-limit", type=float, default=3600.0,
                         help="per run, for both solvers")
     parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT)
@@ -145,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
 
     insts = instances()
     names = [n for n in insts if not args.only or n in args.only]
-    records = load(args.out)
+    workers = {"fast": args.fast_workers, "cpsat": args.baseline_workers}
+    records = [r for r in load(args.out) if r["workers"] == workers[r["solver"]]]
     if args.write_expected:
         write_expected(records, names, EXPECTED_PATH)
         return 0
@@ -154,15 +160,21 @@ def main(argv: list[str] | None = None) -> int:
         for solver in args.solvers:
             for name in names:
                 done = sum(1 for r in records if r["instance"] == name
-                           and r["solver"] == solver and r["workers"] == args.workers)
+                           and r["solver"] == solver)
                 for _ in range(done, args.runs):
-                    record = run_once(name, insts[name], solver, args.time_limit, args.workers)
+                    if any(r["instance"] == name and r["solver"] == solver
+                           and r["status"] not in ("OPTIMAL", "INFEASIBLE") for r in records):
+                        break  # a run already hit the time limit: do not repeat it
+                    record = run_once(name, insts[name], solver, args.time_limit,
+                                      workers[solver])
                     records.append(record)
                     with open(args.out, "a", encoding="utf-8") as f:
                         f.write(json.dumps(record) + "\n")
                     print(f"{name:42s} {solver:6s} {record['seconds']:9.2f}s "
                           f"{record['status']} {record['cost']}", flush=True)
-    print(table([r for r in records if r["workers"] == args.workers], names))
+    print(f"fast solver: {workers['fast']} workers; CP-SAT baseline: "
+          f"{workers['cpsat']} workers; time limit {args.time_limit:.0f} s per run")
+    print(table(records, names))
     return 0
 
 
