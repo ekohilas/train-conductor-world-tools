@@ -41,6 +41,13 @@ Loop
 On the real map the loop runs once: one pair must be released, two pairs can be that
 pair, and tiles() gives those two a cap of 2 while 55 pairs stay in their DAGs.
 
+Reach trees
+    A pair with cap 0 needs no flow of its own. All such pairs of one port share one set
+    of arc variables on the port's shortest-path DAG: a used arc needs a used arc into
+    its tail, and a routed pair needs a used arc into its city (`_Model._reach_tree`).
+    That is the main reason the tile model is small enough for CP-SAT's core-based
+    search to prove the bound in seconds.
+
 Nothing in here depends on a particular instance.
 """
 from __future__ import annotations
@@ -85,7 +92,7 @@ class _Pair:
 
 
 class _Geometry:
-    """Distances and per-pair flow graphs. Shared by every model of one solve."""
+    """Distances and per-pair level graphs. Shared by every model of one solve."""
 
     def __init__(self, instance: Instance, reqs: dict[str, PortRequirement]) -> None:
         self.instance = instance

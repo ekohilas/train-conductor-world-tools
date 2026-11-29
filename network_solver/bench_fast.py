@@ -118,9 +118,13 @@ def write_expected(records: list[dict], names: list[str], path: pathlib.Path) ->
             raise SystemExit(f"{name}: baseline runs disagree: {costs}")
         if not runs:
             continue
+        unproved = [r for r in runs if r["cost"] and not r["optimal"]]
         expected[name] = {
             "optimal": bool(proved),
-            "cost": list(costs.pop()) if costs else None,
+            # proved optimum, or else the best network the baseline found in time
+            "cost": list(costs.pop()) if costs else (unproved[0]["cost"] if unproved else None),
+            # (excess, lower bound on tiles at that excess) when nothing was proved
+            "bound": None if proved or not unproved else unproved[0].get("bound"),
             "baseline_runs": len(runs),
             "baseline_median_seconds": statistics.median(r["seconds"] for r in runs),
             "workers": runs[0]["workers"],
