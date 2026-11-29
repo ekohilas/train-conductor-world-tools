@@ -1,0 +1,167 @@
+{
+ "add-clouds-4": {
+  "baseline_median_seconds": 265.77,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   2,
+   210
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "add-clouds-6": {
+  "baseline_median_seconds": 82.62,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   2,
+   217
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "drop-city-Cologne-remove-clouds-4": {
+  "baseline_median_seconds": 1292.78,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   4,
+   220
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "drop-city-Mons": {
+  "baseline_median_seconds": 1330.36,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   4,
+   223
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "drop-city-Paris": {
+  "baseline_median_seconds": 24.63,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   209
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "drop-port-Grimsby": {
+  "baseline_median_seconds": 123.73,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   2,
+   175
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "drop-port-Marseille": {
+  "baseline_median_seconds": 16.47,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   172
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "europe": {
+  "baseline_median_seconds": 656.52,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   2,
+   210
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k10": {
+  "baseline_median_seconds": 903.92,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   4,
+   227
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k7": {
+  "baseline_median_seconds": 5.65,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   179
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k7-remove-clouds-5": {
+  "baseline_median_seconds": 5.67,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   179
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k8": {
+  "baseline_median_seconds": 13.37,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   196
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k8-add-clouds-4": {
+  "baseline_median_seconds": 10.92,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   196
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "k8-drop-port-Hamburg": {
+  "baseline_median_seconds": 7.42,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   0,
+   177
+  ],
+  "optimal": true,
+  "workers": 8
+ },
+ "remove-clouds-6": {
+  "baseline_median_seconds": 467.95,
+  "baseline_runs": 3,
+  "bound": null,
+  "cost": [
+   2,
+   210
+  ],
+  "optimal": true,
+  "workers": 8
+ }
+}

@@ -3,7 +3,7 @@
 This file collects what is known about the problem defined in
 [`docs/problem.md`](problem.md): the complexity results produced by the Fable prompt
 ladder ([`prompts/`](../prompts/README.md)), their independent reviews, and the solved
-real map. Last updated 2026-11-28.
+real map. Last updated 2026-11-29.
 
 ## Summary
 
@@ -13,7 +13,7 @@ real map. Last updated 2026-11-28.
 | Is it in NP? | **Yes** | Proved in Lean, reviewed (rung 2) |
 | Is it NP-hard? | **Yes**, even with one port, no clouds and every city required | Paper proof, reviewed; the one cited fact was checked against the primary source (below) |
 | Polynomial or quasi-polynomial with few terminals? | **Open** | Two independent runs (rungs 3 and 4) reduce it to an open disjoint-paths problem |
-| Optimum of the real map | **Total excess 2, 210 track tiles** | Proved optimal by CP-SAT in about 5 minutes with 8 workers |
+| Optimum of the real map | **Total excess 2, 210 track tiles** | Proved optimal by CP-SAT in 5 to 18 minutes with 8 workers, and by the fast solver in about 2.4 s ([`fast-solver.md`](fast-solver.md)) |
 
 So the decision version is **NP-complete**. No polynomial algorithm exists for unbounded
 numbers of terminals unless P = NP, which settles rung 1 in the negative (conditionally on
@@ -127,7 +127,8 @@ Both runs reached the same wall independently.
 
 | Solver | Real map | Notes |
 |---|---|---|
-| CP-SAT, 8 workers (default) | **Optimal proved in ~5 min** | `python -m network_solver solve data/instances/europe.json` |
+| Fast solver | **Optimal proved in 2.4 s** (median of 3) | `python -m network_solver solve-fast data/instances/europe.json`. Exact on every instance. Algorithm, proof and benchmark: [`fast-solver.md`](fast-solver.md) |
+| CP-SAT, 8 workers (default) | **Optimal proved in ~5 min**; 10 to 18 min in the fast solver's benchmark (median 657 s) | `python -m network_solver solve data/instances/europe.json` |
 | CP-SAT, 4 workers | Finds 210 tiles, cannot prove it (bound stuck at 104) in 30 min | Below 8 workers CP-SAT drops its LP-based strategies (`max_lp`, `reduced_costs`, `quick_restart`). `cpsat.solve` now warns |
 | Rung 3's branch-and-bound | Optimal excess in 2.5 s; tiles not finished in an hour | On `fable/run-6eef41` |
 | Rung 5's layered DP | Does not finish | Theoretical |

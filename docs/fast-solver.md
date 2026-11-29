@@ -9,7 +9,19 @@ python -m network_solver solve-fast data/instances/europe.json --out solution.js
 
 ## Result
 
-<!-- BENCH-SUMMARY -->
+| | Real map (`europe.json`) | Real map and 14 variants, sum of medians |
+|---|---|---|
+| Fast solver (`fast.solve`, 4 workers) | **2.4 s** | 27.6 s |
+| CP-SAT baseline (`cpsat.solve`, 8 workers) | 656.5 s | 5 207.8 s |
+| Speed-up | **277×** | 189× |
+
+Times are wall-clock seconds to a proved optimum, median of 3 runs, on the 4-core
+machine. Both solvers prove **total excess 2, 210 tiles** on the real map, and they
+agree on all 14 variants. The slowest of the 45 fast runs took 7.6 s. The full table is
+under [Benchmark](#benchmark).
+
+The targets were "under 60 s is good, under 10 s is excellent". The real map takes
+2.4 s (1.6 to 2.8 s in the benchmark, 1.8 to 7.3 s over 10 further runs).
 
 The definition, the verifier, the distance code and the instance type are untouched.
 Nothing in the solver refers to the real map: no cells, pairs, costs or bounds.
@@ -132,33 +144,34 @@ further optimal solutions is never skipped.
 *Proof.* Consider one iteration, with `caps` the caps before raising and `caps'` after.
 
 1. *`v ≤ X*`* by Lemma 4.
-2. *If `tiles(caps', v)` is feasible then `X* = v`.* It gives a network with excess at
-   most `v` (Lemma 3), and `v ≤ X*`.
-3. *In that case the model contains every optimal network.* Let `N` be optimal, with
-   excess `X* = v`. Its image under Lemma 4 costs at most `v`, so it is an optimal
+2. *Every network with excess exactly `v` is a solution of `tiles(caps', v)`.* Let `N`
+   be such a network. Its image under Lemma 4 costs at most `v`, so it is an optimal
    solution of `release(caps)`. Therefore the pairs it releases lie in `Rel`, and the
    cost bound of Lemma 4 is tight: each released pair has excess exactly `cap_q + 2`.
-   So every chosen pair of `N` is within `caps'`, and `N` is a solution of
-   `tiles(caps', v)` by Lemma 3. Hence the optimum of that model is `T*`.
-4. *If `tiles(caps', v)` is infeasible then `X* ≥ v + 2`.* By step 3 no network has
-   excess exactly `v`, and by step 1 none has less.
+   So every chosen pair of `N` is within `caps'`, and Lemma 3 applies.
+3. *If `tiles(caps', v)` is feasible then `X* = v` and its optimum is `T*`.* The model
+   gives a network with excess at most `v` (Lemma 3), and `v ≤ X*`, so `X* = v`. By
+   Lemma 3 its optimum is the fewest tiles among the networks within `caps'` with excess
+   at most `v`. All of those have excess exactly `X*`, and by step 2 all networks with
+   excess `X*` are among them.
+4. *If `tiles(caps', v)` is infeasible then `X* ≥ v + 2`.* By step 2 no network has
+   excess exactly `v`, by step 1 none has less, and the excess is even.
 5. *The constraint `cost ≥ lower` is valid for the next round,* that is,
    `release(caps')` has optimum at least `v + 2`. Map a solution of `release(caps')`
    to one of `release(caps)`: keep everything, but release a pair that uses its new top
-   level. The cost does not go up, and it drops by 2 for every pair that was already
-   released (its release cost was raised). So a solution of `release(caps')` of cost
-   `v` would map to an optimal solution of `release(caps)` and could not release
-   anything: a pair it released would be released in an optimal solution of
-   `release(caps)`, hence in `Rel`, and its cost would have dropped. A solution of cost
-   `v` without releases is a network within `caps'` with excess at most `v`,
-   contradicting the infeasibility of `tiles(caps', v)`.
+   level. The cost does not go up, and it drops by 2 for every released pair whose cap
+   was raised. Now take a solution of `release(caps')` of cost `v`. Its image is an
+   optimal solution of `release(caps)`. A pair released in both would therefore be in
+   `Rel`, its cap would have been raised, and the image would cost less than `v`. So the
+   solution releases nothing: it is a network within `caps'` with excess at most `v`,
+   which contradicts the infeasibility of `tiles(caps', v)`.
 6. *Termination.* If a network exists, `v` rises by at least 2 per round and never
    exceeds `X*`. If none exists, the feasibility check after the second failed round
    says so. That model ignores lengths: per port, an integer flow sends one unit to
    each chosen city through free cells, and an arc may carry flow only on a used edge,
    with the same degree rule. It is feasible iff a feasible network exists.
 
-The first test, `tiles(0, 0)`, is steps 2–4 with `v = 0`. An instance in which a port
+The first test, `tiles(0, 0)`, is steps 3 and 4 with `v = 0` and no caps raised. An instance in which a port
 reaches fewer than `k` cities has no solution by definition and is reported infeasible
 before any model is built. ∎
 
@@ -208,19 +221,45 @@ answer does not.
   `network_solver.verify`. Each run is a fresh solve.
 - **Fast solver:** `fast.solve`, 4 workers. **Baseline:** `cpsat.solve`, 8 workers (its
   documented setting, below 8 it cannot prove the real map).
-- **Runs:** 3 per solver and instance, the median is reported, the three times are in
-  brackets. A baseline run that reaches the 1-hour limit is not repeated.
+- **Runs:** 3 per solver and instance. The median is reported, with the three times in
+  brackets, sorted. The limit was 1 hour per run.
 - **Instances:** the real map and 14 perturbed variants from
   `network_solver/variants.py`: `k` = 7, 8 and 10, one port or one city dropped, 4 to 6
   clouds added on cells that lie on shortest paths, 4 to 6 border clouds removed, and
   combinations.
 
-<!-- BENCH-TABLE -->
+| Instance | Optimum (excess, tiles) | Fast solver, median s (runs) | CP-SAT baseline, median s (runs) | Speed-up |
+|---|---|---|---|---|
+| `europe` (the real map) | (2, 210) | 2.4 (1.6, 2.4, 2.8) | 656.5 (595.9, 656.5, 1075.0) | 277.0x |
+| `k7` | (0, 179) | 0.5 (0.5, 0.5, 0.6) | 5.7 (5.0, 5.7, 7.2) | 10.7x |
+| `k8` | (0, 196) | 0.7 (0.7, 0.7, 0.8) | 13.4 (12.2, 13.4, 15.9) | 18.3x |
+| `k10` | (4, 227) | 4.6 (4.5, 4.6, 5.8) | 903.9 (870.0, 903.9, 1392.8) | 197.8x |
+| `drop-port-Grimsby` | (2, 175) | 1.7 (1.5, 1.7, 1.9) | 123.7 (105.5, 123.7, 155.9) | 71.1x |
+| `drop-port-Marseille` | (0, 172) | 0.8 (0.7, 0.8, 0.9) | 16.5 (13.0, 16.5, 17.7) | 21.4x |
+| `drop-city-Mons` | (4, 223) | 4.0 (3.8, 4.0, 7.6) | 1330.4 (989.1, 1330.4, 2010.3) | 333.4x |
+| `drop-city-Paris` | (0, 209) | 1.1 (1.0, 1.1, 1.1) | 24.6 (20.3, 24.6, 26.0) | 22.8x |
+| `add-clouds-4` | (2, 210) | 1.7 (1.6, 1.7, 2.4) | 265.8 (208.7, 265.8, 279.8) | 156.3x |
+| `add-clouds-6` | (2, 217) | 1.5 (1.4, 1.5, 1.5) | 82.6 (76.5, 82.6, 133.1) | 55.8x |
+| `remove-clouds-6` | (2, 210) | 3.2 (2.8, 3.2, 3.5) | 467.9 (326.4, 467.9, 638.9) | 146.7x |
+| `k8-add-clouds-4` | (0, 196) | 0.7 (0.7, 0.7, 0.7) | 10.9 (10.4, 10.9, 11.1) | 15.0x |
+| `drop-city-Cologne-remove-clouds-4` | (4, 220) | 3.6 (3.5, 3.6, 3.6) | 1292.8 (1223.5, 1292.8, 1542.9) | 362.1x |
+| `k8-drop-port-Hamburg` | (0, 177) | 0.6 (0.6, 0.6, 0.6) | 7.4 (7.3, 7.4, 7.6) | 12.4x |
+| `k7-remove-clouds-5` | (0, 179) | 0.6 (0.5, 0.6, 0.6) | 5.7 (5.5, 5.7, 5.8) | 10.3x |
+
+- Every run of both solvers ended with a proof and a verified network, and the two
+  solvers agree on every instance. No baseline run reached the 1-hour limit.
+- The speed-up is smallest (10× to 23×) where the optimal excess is 0. There a single
+  pinned model settles everything, and the baseline is quick as well. It grows where
+  pairs must detour: 56× to 277× at excess 2, and 198× to 362× at excess 4.
+- The baseline was slower here than the "about 280 s" quoted for the real map in the
+  task description: 596, 657 and 1 075 s. Its run time varies a lot between runs. Against
+  280 s the speed-up on the real map would still be 118×.
+- The whole benchmark took 4.7 hours. The 45 fast runs account for 1.5 minutes of it.
 
 ## Correctness evidence
 
 All of it is in `tests/` and runs with `python -m pytest -q`
-(<!-- TEST-COUNT -->).
+(69 tests, about 80 s).
 
 | Evidence | Where | Result |
 |---|---|---|
@@ -229,7 +268,7 @@ All of it is in `tests/` and runs with `python -m pytest -q`
 | Agreement with an **edge-subset brute force** on 3×3 grids (shares no modelling with either solver) | `…::test_matches_brute_force` | 12 of 12 |
 | Hand-made instances for each branch: forced crossing (excess 2), a detour of 10 (several rounds and the feasibility check), an instance made infeasible by the degree rule alone, an unreachable city, a port next to its city, a time limit | `tests/test_fast_solver.py` | pass |
 | The **real map**: the result equals the stored optimum `europe.solution.json` | `tests/test_fast_variants.py::test_real_map_optimum` | (2, 210) |
-| Agreement on the **14 perturbed variants** with the CP-SAT baseline (8 workers, 1-hour limit). The baseline optima are the benchmark's own runs, stored in `tests/data/europe_variants_cpsat.json`. `TRAIN_NETWORK_LIVE_BASELINE=1` re-runs the baseline inside the test | `tests/test_fast_variants.py::test_variant_matches_cpsat` | <!-- VARIANT-RESULT --> |
+| Agreement on the **14 perturbed variants** with the CP-SAT baseline (8 workers, 1-hour limit). The baseline optima are the benchmark's own runs, stored in `tests/data/europe_variants_cpsat.json`. `TRAIN_NETWORK_LIVE_BASELINE=1` re-runs the baseline inside the test | `tests/test_fast_variants.py::test_variant_matches_cpsat` | all 14 agree; the baseline proved every one within the hour |
 
 Beyond the test suite, during development the two solvers were compared on another 400
 random instances with more crowded shapes (33 infeasible, 83 with excess 8 or more, up
@@ -238,7 +277,7 @@ to 18) and on 28 larger ones (12×12 to 20×20). All agreed.
 One bug was caught this way. An early version of the loop stopped looking for further
 optimal release solutions when the first one released nothing. On one 6×6 instance it
 then returned 11 tiles where the optimum is 10. The enumeration is now unconditional,
-and step 3 of the proof states why it has to be.
+and step 2 of the proof states why it has to be.
 
 ## Approaches tried
 
@@ -251,10 +290,10 @@ differences below about 20 % between two rows of 8 runs are noise.
 
 | # | Step | Measured effect |
 |---|---|---|
-| 1 | **Split by which pair detours.** With excess 2 exactly one pair leaves its DAG. Giving one pair a cap of 2 and pinning the other 56 makes 55 of the 57 cases LP-infeasible. The LP bound rises from 201.5 (every pair with slack) to 204.7 and 207.6 for the two live cases. | CP-SAT with 8 workers on one case: 6 to 11 s (4 formulations). The baseline needs minutes for the same proof. |
+| 1 | **Split by which pair detours.** With excess 2 exactly one pair leaves its DAG. Giving one pair a cap of 2 and pinning the other 56 makes 55 of the 57 cases LP-infeasible. The LP bound rises from 201.5 (every pair with slack) to 204.7 and 207.5 for the two live cases. | CP-SAT with 8 workers on one case: 6 to 11 s (4 formulations). The baseline needs minutes for the same proof. |
 | 2 | **Release relaxation instead of 57 cases.** One model finds the fewest pairs to release (1), and three solves find all pairs that can be it (2). | 0.85 s for the three solves, then 10.3 s for one tile model with two gated pairs. First complete pipeline: **median 12.0** of 5 (7.1–17.1). |
-| 3 | **Caps raised per pair, in a loop** (the algorithm above). It replaced a general fallback that gave every pair a level graph up to the optimal excess. | Variant `k10` (excess 4): the fallback gave no answer in 600 s, the loop took 17.8 (median of 3). |
-| 4 | **Delaying the "does any network exist" check** to the second failed round. It is the largest model and only matters for infeasible instances. | About 7 s saved on `k10`. |
+| 3 | **Caps raised per pair, in a loop** (the algorithm above). It replaced a general fallback that gave every pair a level graph up to the optimal excess. | Variant `k10` (excess 4): the fallback gave no answer in 600 s (on a busy machine), the loop took 17.8 (median of 3, idle machine). |
+| 4 | **Delaying the "does any network exist" check** to the second failed round. It is the largest model and only matters for infeasible instances. | The check took 6.8 s on `k10` (busy machine). It is no longer run there. |
 | 5 | **Reach trees for pinned pairs** instead of one flow per pair (Lemma 2). | 8 workers: median 12.0 → **4.3** of 8 (3.6–5.6). `k10`: 17.8 → 6.7. `k8`: 1.9 → 1.2. |
 | 6 | **4 workers instead of 8**, with the sub-solvers named. | Median **2.4** of 10 (1.8–7.3). Sum of the medians over the real map and 12 variants, 3 runs each: 44.2 with 8 workers, 35.1 with 5, 29.6 with 4, 28.1 with 4 and named sub-solvers. |
 
@@ -316,12 +355,12 @@ rows are in the script.
   that accounts for crossings would attack exactly this part. The LP relaxations
   tested here do not.
 - **Instances with many detours.** Each round of the loop raises the bound by 2, and
-  each pair that might detour gets a level-graph flow. Variants with excess 4 take 4 to
-  8 s, of which about 1 s is the enumeration of the released pairs. An instance where
+  each pair that might detour gets a level-graph flow. Variants with excess 4 take 3.5
+  to 7.6 s, of which about 1 s is the enumeration of the released pairs. An instance where
   dozens of pairs can detour would lose the advantage of pinning.
 - **Infeasible large instances.** Infeasibility is proved by a flow model over the whole
-  grid (one integer flow per port). It took 6.8 s on a real-map variant when it was
-  still run early. It is now run only after two failed rounds.
+  grid (one integer flow per port). It took 6.8 s on a real-map variant, on a busy
+  machine, when it was still run early. It is now run only after two failed rounds.
 - **Python overhead** is about 0.3 s on the real map (distances 0.12 s, three model
   builds of 0.04 s each, verification 0.03 s). It is 10 % of the total now and would
   dominate only if the search became much faster.

@@ -79,3 +79,12 @@
 {"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 10.44, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
 {"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 10.92, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
 {"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 11.06, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
+{"instance": "drop-city-Cologne-remove-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 1292.78, "status": "OPTIMAL", "optimal": true, "cost": [4, 220], "verified": true, "bound": [4, 220]}
+{"instance": "drop-city-Cologne-remove-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 1542.86, "status": "OPTIMAL", "optimal": true, "cost": [4, 220], "verified": true, "bound": [4, 220]}
+{"instance": "drop-city-Cologne-remove-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 1223.47, "status": "OPTIMAL", "optimal": true, "cost": [4, 220], "verified": true, "bound": [4, 220]}
+{"instance": "k8-drop-port-Hamburg", "solver": "cpsat", "workers": 8, "seconds": 7.6, "status": "OPTIMAL", "optimal": true, "cost": [0, 177], "verified": true, "bound": [0, 177]}
+{"instance": "k8-drop-port-Hamburg", "solver": "cpsat", "workers": 8, "seconds": 7.28, "status": "OPTIMAL", "optimal": true, "cost": [0, 177], "verified": true, "bound": [0, 177]}
+{"instance": "k8-drop-port-Hamburg", "solver": "cpsat", "workers": 8, "seconds": 7.42, "status": "OPTIMAL", "optimal": true, "cost": [0, 177], "verified": true, "bound": [0, 177]}
+{"instance": "k7-remove-clouds-5", "solver": "cpsat", "workers": 8, "seconds": 5.76, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}
+{"instance": "k7-remove-clouds-5", "solver": "cpsat", "workers": 8, "seconds": 5.67, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}
+{"instance": "k7-remove-clouds-5", "solver": "cpsat", "workers": 8, "seconds": 5.51, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}

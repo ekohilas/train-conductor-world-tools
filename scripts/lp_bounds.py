@@ -191,6 +191,7 @@ def main() -> int:
         for opts in ("", "port,city,deg3z"):
             show(f"only {names[i]} with cap 2", {i: 2}, opts)
     show("every pair with cap 2", {p.index: 2 for p in geo.pairs}, "pairin")
+    show("every pair with cap 2", {p.index: 2 for p in geo.pairs}, "port,city,deg3z")
     show("every pair pinned, no degree rule", {}, "port,city", degree=False, excess=0)
     return 0
 
