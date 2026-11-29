@@ -55,3 +55,15 @@
 {"instance": "k10", "solver": "cpsat", "workers": 8, "seconds": 903.92, "status": "OPTIMAL", "optimal": true, "cost": [4, 227], "verified": true, "bound": [4, 227]}
 {"instance": "k10", "solver": "cpsat", "workers": 8, "seconds": 870.01, "status": "OPTIMAL", "optimal": true, "cost": [4, 227], "verified": true, "bound": [4, 227]}
 {"instance": "k10", "solver": "cpsat", "workers": 8, "seconds": 1392.75, "status": "OPTIMAL", "optimal": true, "cost": [4, 227], "verified": true, "bound": [4, 227]}
+{"instance": "drop-port-Grimsby", "solver": "cpsat", "workers": 8, "seconds": 155.9, "status": "OPTIMAL", "optimal": true, "cost": [2, 175], "verified": true, "bound": [2, 175]}
+{"instance": "drop-port-Grimsby", "solver": "cpsat", "workers": 8, "seconds": 123.73, "status": "OPTIMAL", "optimal": true, "cost": [2, 175], "verified": true, "bound": [2, 175]}
+{"instance": "drop-port-Grimsby", "solver": "cpsat", "workers": 8, "seconds": 105.5, "status": "OPTIMAL", "optimal": true, "cost": [2, 175], "verified": true, "bound": [2, 175]}
+{"instance": "drop-port-Marseille", "solver": "cpsat", "workers": 8, "seconds": 17.67, "status": "OPTIMAL", "optimal": true, "cost": [0, 172], "verified": true, "bound": [0, 172]}
+{"instance": "drop-port-Marseille", "solver": "cpsat", "workers": 8, "seconds": 16.47, "status": "OPTIMAL", "optimal": true, "cost": [0, 172], "verified": true, "bound": [0, 172]}
+{"instance": "drop-port-Marseille", "solver": "cpsat", "workers": 8, "seconds": 12.98, "status": "OPTIMAL", "optimal": true, "cost": [0, 172], "verified": true, "bound": [0, 172]}
+{"instance": "drop-city-Mons", "solver": "cpsat", "workers": 8, "seconds": 1330.36, "status": "OPTIMAL", "optimal": true, "cost": [4, 223], "verified": true, "bound": [4, 223]}
+{"instance": "drop-city-Mons", "solver": "cpsat", "workers": 8, "seconds": 2010.29, "status": "OPTIMAL", "optimal": true, "cost": [4, 223], "verified": true, "bound": [4, 223]}
+{"instance": "drop-city-Mons", "solver": "cpsat", "workers": 8, "seconds": 989.07, "status": "OPTIMAL", "optimal": true, "cost": [4, 223], "verified": true, "bound": [4, 223]}
+{"instance": "drop-city-Paris", "solver": "cpsat", "workers": 8, "seconds": 26.0, "status": "OPTIMAL", "optimal": true, "cost": [0, 209], "verified": true, "bound": [0, 209]}
+{"instance": "drop-city-Paris", "solver": "cpsat", "workers": 8, "seconds": 24.63, "status": "OPTIMAL", "optimal": true, "cost": [0, 209], "verified": true, "bound": [0, 209]}
+{"instance": "drop-city-Paris", "solver": "cpsat", "workers": 8, "seconds": 20.26, "status": "OPTIMAL", "optimal": true, "cost": [0, 209], "verified": true, "bound": [0, 209]}
