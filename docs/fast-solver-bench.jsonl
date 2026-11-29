@@ -44,3 +44,4 @@
 {"instance": "k7-remove-clouds-5", "solver": "fast", "workers": 4, "seconds": 0.54, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "steps": [{"step": "pinned", "feasible": true, "excess": 0, "raised": 0, "tiles": 179, "seconds": 0.402}]}
 {"instance": "k7-remove-clouds-5", "solver": "fast", "workers": 4, "seconds": 0.57, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "steps": [{"step": "pinned", "feasible": true, "excess": 0, "raised": 0, "tiles": 179, "seconds": 0.414}]}
 {"instance": "europe", "solver": "cpsat", "workers": 8, "seconds": 656.52, "status": "OPTIMAL", "optimal": true, "cost": [2, 210], "verified": true, "bound": [2, 210]}
+{"instance": "europe", "solver": "cpsat", "workers": 8, "seconds": 595.87, "status": "OPTIMAL", "optimal": true, "cost": [2, 210], "verified": true, "bound": [2, 210]}
