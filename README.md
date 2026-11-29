@@ -47,6 +47,10 @@ the verifier and the Lean formalisation.
 * `python -m network_solver extract`: rebuild `data/instances/europe.json` from the Tiled map.
 * `python -m network_solver solve data/instances/europe.json --out solution.json`:
   exact CP-SAT solver. It minimises total excess path length first, then track tiles.
+* `python -m network_solver solve-fast data/instances/europe.json --out solution.json`:
+  the fast exact solver. It proves the same optimum in seconds instead of minutes. See
+  [`docs/fast-solver.md`](docs/fast-solver.md) for the algorithm, the proof that it is
+  exact, and the benchmark (`python -m network_solver.bench_fast`).
 * `python -m network_solver verify data/instances/europe.json solution.json`: an
   independent checker.
 * `python -m network_solver.tmx_tracks check [map.tmx]`: verify the `tracks` layer of a
