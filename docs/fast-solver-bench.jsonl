@@ -78,3 +78,4 @@
 {"instance": "remove-clouds-6", "solver": "cpsat", "workers": 8, "seconds": 326.43, "status": "OPTIMAL", "optimal": true, "cost": [2, 210], "verified": true, "bound": [2, 210]}
 {"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 10.44, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
 {"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 10.92, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
+{"instance": "k8-add-clouds-4", "solver": "cpsat", "workers": 8, "seconds": 11.06, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
