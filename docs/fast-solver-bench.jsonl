@@ -49,3 +49,6 @@
 {"instance": "k7", "solver": "cpsat", "workers": 8, "seconds": 7.19, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}
 {"instance": "k7", "solver": "cpsat", "workers": 8, "seconds": 4.98, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}
 {"instance": "k7", "solver": "cpsat", "workers": 8, "seconds": 5.65, "status": "OPTIMAL", "optimal": true, "cost": [0, 179], "verified": true, "bound": [0, 179]}
+{"instance": "k8", "solver": "cpsat", "workers": 8, "seconds": 12.17, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
+{"instance": "k8", "solver": "cpsat", "workers": 8, "seconds": 13.37, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
+{"instance": "k8", "solver": "cpsat", "workers": 8, "seconds": 15.95, "status": "OPTIMAL", "optimal": true, "cost": [0, 196], "verified": true, "bound": [0, 196]}
