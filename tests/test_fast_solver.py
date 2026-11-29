@@ -198,8 +198,7 @@ def test_long_detour_uses_general_fallback():
     assert stats["optimal"] and (stats["excess"], stats["tiles"]) == (10, 12), stats
     assert verify.check(inst, sol).cost == (10, 12)
     steps = [s["step"] for s in stats["steps"]]
-    assert steps[:4] == ["pinned", "release", "gated", "feasibility"], steps
-    assert steps.count("release") > 1  # the caps were raised more than once
+    assert steps.count("release") > 2 and "feasibility" in steps, steps
     base, base_stats = cpsat.solve(inst, time_limit=60)
     assert base_stats["optimal"] and verify.check(inst, base).cost == (10, 12)
 

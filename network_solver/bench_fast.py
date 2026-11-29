@@ -4,6 +4,7 @@
     python -m network_solver.bench_fast --only europe k7      # a subset
     python -m network_solver.bench_fast --solvers fast        # skip the slow baseline
     python -m network_solver.bench_fast --table               # print the table only
+    python -m network_solver.bench_fast --write-expected      # baseline optima for tests
 
 Instances: data/instances/europe.json and its perturbed variants
 (network_solver/variants.py). Every run is a fresh solve in this process, timed with
@@ -31,6 +32,7 @@ from network_solver.variants import europe_variants
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "docs" / "fast-solver-bench.jsonl"
+EXPECTED_PATH = ROOT / "tests" / "data" / "europe_variants_cpsat.json"
 SOLVERS = {"fast": fast.solve, "cpsat": cpsat.solve}
 
 
@@ -101,6 +103,31 @@ def table(records: list[dict], names: list[str]) -> str:
     return "\n".join(lines)
 
 
+def write_expected(records: list[dict], names: list[str], path: pathlib.Path) -> None:
+    """Stores the baseline's proved optimum per instance, for tests/test_fast_variants.py."""
+    expected = {}
+    for name in names:
+        runs = [r for r in records if r["instance"] == name and r["solver"] == "cpsat"]
+        proved = [r for r in runs if r["optimal"] and r["verified"]]
+        costs = {tuple(r["cost"]) for r in proved}
+        if len(costs) > 1:
+            raise SystemExit(f"{name}: baseline runs disagree: {costs}")
+        if not runs:
+            continue
+        expected[name] = {
+            "optimal": bool(proved),
+            "cost": list(costs.pop()) if costs else None,
+            "baseline_runs": len(runs),
+            "baseline_median_seconds": statistics.median(r["seconds"] for r in runs),
+            "workers": runs[0]["workers"],
+        }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(expected, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print(f"wrote {path} ({len(expected)} instances)")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="network_solver.bench_fast", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -112,11 +139,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="per run, for both solvers")
     parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT)
     parser.add_argument("--table", action="store_true", help="print the table and exit")
+    parser.add_argument("--write-expected", action="store_true",
+                        help=f"write the baseline optima to {EXPECTED_PATH.relative_to(ROOT)}")
     args = parser.parse_args(argv)
 
     insts = instances()
     names = [n for n in insts if not args.only or n in args.only]
     records = load(args.out)
+    if args.write_expected:
+        write_expected(records, names, EXPECTED_PATH)
+        return 0
     if not args.table:
         # Fast runs first: they are short, so a partial benchmark is still useful.
         for solver in args.solvers:
